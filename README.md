@@ -2,61 +2,64 @@
 
 ## Prerequisites
 
-The tested environment is
-
-```bash
-$ uname -a
-Linux richardfeynman 5.15.133.1-microsoft-standard-WSL2 #1 SMP Thu Oct 5 21:02:42 UTC 2023 x86_64 x86_64 x86_64 GNU/Linux
-```
-
-```bash
-$ cat /etc/lsb-release
-DISTRIB_ID=Ubuntu
-DISTRIB_RELEASE=22.04
-DISTRIB_CODENAME=jammy
-DISTRIB_DESCRIPTION="Ubuntu 22.04.3 LTS"
-```
-
-```bash
-$ poetry --version
-Poetry (version 1.5.1)
-```
-
-```bash
-$ /usr/local/cuda/bin/nvcc --version
-nvcc: NVIDIA (R) Cuda compiler driver
-Copyright (c) 2005-2022 NVIDIA Corporation
-Built on Wed_Sep_21_10:33:58_PDT_2022
-Cuda compilation tools, release 11.8, V11.8.89
-Build cuda_11.8.r11.8/compiler.31833905_0
-```
-
-```bash
-$ nvidia-smi --query-gpu=gpu_name,memory.total --format=csv
-name, memory.total [MiB]
-NVIDIA GeForce RTX 3060, 12288 MiB
-```
+- Python **3.10 – 3.12**
+- [uv](https://docs.astral.sh/uv/) (recommended) or `pip`
+- Either:
+  - [Ollama](https://ollama.com/) (works on CPU or integrated GPUs—no NVIDIA GPU required) or [vLLM](https://docs.vllm.ai/), **or**
+  - An NVIDIA GPU with >= 8–12 GB VRAM for local 4-bit HuggingFace inference (originally tested on Ubuntu 22.04 / WSL2 with an RTX 3060 12 GB).
 
 ## Setup
 
-Using [uv](https://docs.astral.sh/uv/)
+Using [uv](https://docs.astral.sh/uv/):
 
 ```bash
-uv sync --no-install-project
+# Default: lean CPU PyTorch (no ~2.5 GB NVIDIA CUDA libraries)
+uv sync
+
+# NVIDIA CUDA GPU (installs CUDA 12.4 PyTorch, bitsandbytes, and nvidia-ml-py):
+uv sync --no-group cpu --group cuda
+
+# Intel Arc GPU (installs Intel XPU PyTorch):
+uv sync --no-group cpu --group xpu
 ```
 
-or using the provided `requirements.txt` with [pip](https://pip.pypa.io/en/stable/)
+Or using the exported `requirements.txt` with [pip](https://pip.pypa.io/en/stable/):
 
 ```bash
 pip install -r requirements.txt
+pip install -e . --no-deps
+```
+
+## Configuration (LLM Backends)
+
+Copy `.env.example` to `.env` if you want to customize settings. By default (`RAG_LLM_BACKEND=auto`), `rag_demo` automatically selects:
+
+- **OpenAI-compatible API (Ollama)** on non-CUDA machines (`http://localhost:11434/v1`, model `mistral`). Pull a model once with `ollama pull mistral` and ensure `ollama serve` is running.
+- **Local HuggingFace 4-bit** on CUDA GPUs (`mistralai/Mistral-7B-Instruct-v0.2` via `bitsandbytes`, or a local checkout from `resources/download_model.sh`).
+- **vLLM** by setting `RAG_LLM_BACKEND=openai`, `RAG_OPENAI_BASE_URL=http://localhost:8000/v1`, and `RAG_OPENAI_MODEL=mistralai/Mistral-7B-Instruct-v0.2` (see `resources/vllm/plugin-redoc-0.yaml` for the OpenAPI spec).
+
+```python
+from rag_demo import RAGSettings, build_llm, build_rag_chain, build_vectorstore, load_and_split_pdf
+
+settings = RAGSettings()  # reads RAG_* env vars / .env
+chunks = load_and_split_pdf("resources/data/docs/lufthansa-abb-07-2021-en.pdf")
+retriever = build_vectorstore(chunks, settings).as_retriever(search_kwargs={"k": settings.retriever_k})
+chain = build_rag_chain(retriever, build_llm(settings), settings)
+print(chain.invoke("Can I get a refund for a lost ticket?"))
+```
+
+## Testing
+
+```bash
+uv run pytest
 ```
 
 ## Presentation
 
-Each of the notebooks are representable as slides in a browser, i.e. for `notebooks/00_introduction.ipynb`, run
+Each of the notebooks can be rendered as slides in a browser; e.g., for `notebooks/00_introduction.ipynb`:
 
 ```bash
-jupyter nbconvert notebooks/00_introduction.ipynb --to slides --post serve
+uv run jupyter nbconvert notebooks/00_introduction.ipynb --to slides --post serve
 ```
 
 This will open a browser window with the notebook rendered as slides.
@@ -64,9 +67,11 @@ This will open a browser window with the notebook rendered as slides.
 ## References
 
 - <https://learn.microsoft.com/en-us/azure/search/retrieval-augmented-generation-overview>
-- <https://python.langchain.com/docs/expression_language/cookbook/retrieval>
-- original model: <https://huggingface.co/mistralai/Mistral-7B-v0.1>
-- quantized model: <https://huggingface.co/TheBloke/Mistral-7B-v0.1-AWQ>
+- <https://python.langchain.com/docs/tutorials/rag/>
+- instruct model: <https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.2>
+- quantized instruct model: <https://huggingface.co/TheBloke/Mistral-7B-Instruct-v0.2-AWQ>
+- base model: <https://huggingface.co/mistralai/Mistral-7B-v0.1>
+- quantized base model: <https://huggingface.co/TheBloke/Mistral-7B-v0.1-AWQ>
 - vllm: <https://docs.vllm.ai/>
 - autoawq:
   - <https://docs.vllm.ai/en/latest/quantization/auto_awq.html>
@@ -82,8 +87,8 @@ This will open a browser window with the notebook rendered as slides.
 - NLP Course: <https://huggingface.co/learn/nlp-course/chapter1/1>
 - Quantization: <https://huggingface.co/docs/transformers/main_classes/quantization>
 - Tokenizer: <https://huggingface.co/docs/transformers/main_classes/tokenizer>
-- <https://python.langchain.com/docs/integrations/vectorstores/faiss>
-- <https://python.langchain.com/docs/modules/data_connection/document_loaders/pdf>
+- <https://python.langchain.com/docs/integrations/vectorstores/faiss/>
+- <https://python.langchain.com/docs/integrations/document_loaders/pypdfloader/>
 - <https://openai.com/blog/introducing-text-and-code-embeddings>
 
 ## Papers

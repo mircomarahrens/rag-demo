@@ -1,65 +1,105 @@
 [project]
 name = "rag-demo"
-version = "0.1"
-description = ""
+version = "0.2.0"
+description = "Retrieval-augmented generation demo with open-source LLMs"
 authors = [{ name = "Mirco Marahrens", email = "mirco.marahrens@googlemail.com" }]
-requires-python = "~=3.10"
+requires-python = ">=3.10,<3.13"
 readme = "README.md"
 dependencies = [
-    "numpy>=1.26.2,<2",
-    "pandas>=2.1.3,<3",
-    "requests>=2.31.0,<3",
-    "torch==2.1.0",
-    "bitsandbytes>=0.41.2.post2,<0.42",
-    "accelerate>=0.24.1,<0.25",
-    "transformers>=4.35.2,<5",
-    "peft>=0.6.2,<0.7",
-    "scipy>=1.11.4,<2",
-    "langchain>=0.0.340,<0.0.341",
-    "playwright>=1.40.0,<2",
-    "html2text>=2020.1.16,<2021",
-    "sentence-transformers>=2.2.2,<3",
-    "faiss-gpu>=1.7.2,<2",
-    "nvidia-ml-py3>=7.352.0,<8",
-    "pypdf>=3.17.1,<4",
-    "pdfminer-six>=20221105,<20221106",
-    "einops>=0.7.0,<0.8",
-    "datasets>=2.15.0,<3",
+    "accelerate>=0.33,<2",
+    "faiss-cpu>=1.8,<2",
+    "langchain-community>=0.3,<1",
+    "langchain-core>=0.3,<1",
+    "langchain-huggingface>=0.1,<1",
+    "langchain-openai>=0.2,<1",
+    "langchain-text-splitters>=0.3,<1",
+    "numpy>=1.26,<3",
+    "pandas>=2.1,<3",
+    "pydantic-settings>=2.0,<3",
+    "pypdf>=4.0,<6",
+    "requests>=2.31,<3",
+    "sentence-transformers>=3.0,<5",
+    "torch>=2.4,<3",
+    "transformers>=4.44,<5",
 ]
 
 [dependency-groups]
-dev = [
-    "ipykernel>=6.26.0,<7",
-    "ipywidgets>=8.1.1,<9",
-    "pre-commit>=3.5.0,<4",
-    "black>=23.11.0,<24",
-    "notebook>=7.0.6,<8",
-    "jupyterlab>=4.0.9,<5",
-    "jupyterlab-rise>=0.41.0,<0.42",
+cpu = [
+    "torch>=2.4,<3",
 ]
-frontend = ["streamlit>=1.28.2,<2"]
+cuda = [
+    "bitsandbytes>=0.43,<1; sys_platform == 'linux' or sys_platform == 'win32'",
+    "nvidia-ml-py>=12.535,<13",
+    "torch>=2.4,<3",
+]
+xpu = [
+    "torch>=2.10,<3; sys_platform == 'linux' or sys_platform == 'win32'",
+    "triton-xpu; sys_platform == 'linux'",
+]
+dev = [
+    "ipykernel>=6.29,<7",
+    "ipywidgets>=8.1,<9",
+    "jupyterlab>=4.2,<5",
+    "jupyterlab-rise>=0.42,<1",
+    "notebook>=7.2,<8",
+    "pre-commit>=3.8,<5",
+    "pytest>=8.0,<9",
+    "ruff>=0.6,<1",
+]
+frontend = [
+    "streamlit>=1.38,<2",
+]
 s2t = [
-    "einops>=0.7.0,<0.8",
-    "datasets>=2.15.0,<3",
-    "soundfile>=0.12.1,<0.13",
-    "pydub>=0.25.1,<0.26",
-    "librosa>=0.10.1,<0.11",
+    "datasets>=2.20,<4",
+    "librosa>=0.10,<1",
+    "pydub>=0.25,<1",
+    "soundfile>=0.12,<1",
 ]
 
 [tool.uv]
 default-groups = [
+    "cpu",
     "dev",
     "frontend",
     "s2t",
 ]
+conflicts = [
+    [
+        { group = "cpu" },
+        { group = "cuda" },
+        { group = "xpu" },
+    ],
+]
 
 [[tool.uv.index]]
-name = "pytorch"
-url = "https://download.pytorch.org/whl/cu118"
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu124"
+url = "https://download.pytorch.org/whl/cu124"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-xpu"
+url = "https://download.pytorch.org/whl/xpu"
 explicit = true
 
 [tool.uv.sources]
-torch = { index = "pytorch" }
+torch = [
+    { index = "pytorch-cpu", group = "cpu", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+    { index = "pytorch-cu124", group = "cuda", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+    { index = "pytorch-xpu", group = "xpu", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+]
+triton-xpu = { index = "pytorch-xpu", group = "xpu" }
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/rag_demo"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
 
 [build-system]
 requires = ["hatchling"]
